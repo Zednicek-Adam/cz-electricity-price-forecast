@@ -33,7 +33,9 @@ def document(days: list[date], short: bool = False) -> bytes:
             for i in range(len(periods))
         )
         series.append(
-            "<TimeSeries><currency_Unit.name>EUR</currency_Unit.name>"
+            "<TimeSeries>"
+            "<contract_MarketAgreement.type>A01</contract_MarketAgreement.type>"
+            "<currency_Unit.name>EUR</currency_Unit.name>"
             "<price_Measure_Unit.name>MWH</price_Measure_Unit.name>"
             "<curveType>A01</curveType><Period><timeInterval>"
             f"<start>{start:%Y-%m-%dT%H:%MZ}</start><end>{end:%Y-%m-%dT%H:%MZ}</end>"
