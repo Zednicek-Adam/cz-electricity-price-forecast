@@ -9,6 +9,9 @@ tests:
 * **`curveType` A03.** A missing position means the previous value continues,
   not a hole. The positions a period should have come from its time interval
   and resolution, never from the points present.
+* **Intraday auctions.** From delivery day 2026-12-02 the document also carries
+  the three intraday auctions (IDA1 to IDA3) for the same periods, as
+  `TimeSeries` with contract type A07. Only the day-ahead's, A01, is read.
 * **Duplicate `TimeSeries`.** The same delivery period can arrive more than
   once. Copies that agree are kept once; copies that disagree raise.
 * **No data** is an acknowledgement document rather than an error, and parses
@@ -33,6 +36,7 @@ API = "https://web-api.tp.entsoe.eu/api"
 CZ = "10YCZ-CEPS-----N"
 MAX_RANGE = timedelta(days=365)
 RESOLUTIONS = {"PT60M": 60, "PT15M": 15}
+DAY_AHEAD = "A01"  # contract_MarketAgreement.type; A07 is an intraday auction
 ATTEMPTS = 3
 
 Fetch = Callable[[datetime, datetime], bytes]
@@ -108,6 +112,11 @@ def parse_prices(document: bytes) -> list[ObservedPrice]:
 
     prices: dict[datetime, ObservedPrice] = {}
     for series in root.iter(f"{ns}TimeSeries"):
+        contract = series.findtext(f"{ns}contract_MarketAgreement.type")
+        if contract is None:
+            raise EntsoeError("a TimeSeries without a contract type")
+        if contract != DAY_AHEAD:
+            continue
         currency = series.findtext(f"{ns}currency_Unit.name")
         unit = series.findtext(f"{ns}price_Measure_Unit.name")
         if (currency, unit) != ("EUR", "MWH"):

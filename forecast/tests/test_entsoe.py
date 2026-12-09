@@ -1,7 +1,8 @@
 """Parsing the A44 document, on responses the platform actually sent
 (`fixtures/`, ADR-0011): a 23-hour spring-forward day, a 100-quarter-hour
-fall-back day, a day published as two identical `TimeSeries`, and a range with
-no data. The hazards the fixtures do not happen to show are made from them."""
+fall-back day, a day published as two identical `TimeSeries`, a day published
+with its three intraday auctions, and a range with no data. The hazards the
+fixtures do not happen to show are made from them."""
 
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -42,6 +43,28 @@ def test_a_day_published_twice_is_kept_once() -> None:
     assert document.count(b"<TimeSeries>") == 2
 
     assert len(parse_prices(document)) == 96
+
+
+def test_the_intraday_auctions_are_left_out() -> None:
+    document = fixture("intraday-auctions-2026-12-02")
+    assert document.count(b"<TimeSeries>") == 4
+
+    prices = parse_prices(document)
+
+    assert len(prices) == 96
+    assert prices[0].delivery_start == datetime(2026, 12, 1, 23, tzinfo=UTC)
+    assert prices[0].price == Decimal("225.87")  # IDA1 cleared at 233.37
+
+
+def test_a_series_without_a_contract_type_raises() -> None:
+    document = fixture("spring-forward-2025-03-30")
+    start = document.index(b"<contract_MarketAgreement.type>")
+    end = document.index(b"</contract_MarketAgreement.type>") + len(
+        b"</contract_MarketAgreement.type>"
+    )
+
+    with pytest.raises(EntsoeError, match="contract"):
+        parse_prices(document[:start] + document[end:])
 
 
 def test_no_matching_data_is_no_prices() -> None:
